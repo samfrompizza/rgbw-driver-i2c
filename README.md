@@ -1,56 +1,45 @@
-# rgbw-driver-i2c
+# RGBW I²C Driver
 
-## О проекте
+A C99 driver for an RGBW LED controller. It initializes the controller, sets color and brightness, and enables or disables individual channels. The driver core uses a separate I²C interface so the logic can be tested on a host with a mock bus.
 
-Драйвер взаимодействия с микросхемой управления RGBW светодиодами через интерфейс I2C микроконтроллера.
+The project includes CMake targets for host tests and for the driver library used in Cortex-M0 builds. The host tests use [Check](https://libcheck.github.io/check/) and run in [GitHub Actions](https://github.com/samfrompizza/rgbw-driver-i2c/actions).
 
-Драйвер для микросхемы управления RGBW светодиодами обеспечивает следующие возможности:
+## Host tests
 
-- первоначальную инициализацию микросхемы управления RGBW светодиодами (все светодиоды отключены, микросхема готова к работе, микросхема всегда включена);
-- возможность управления яркостью по каждому каналу по отдельности;
-- включение и выключение каждого канала по отдельности;
-- включение и выключения всех каналов одновременно;
-- установку цвета светодиодов в градациях RGB (0 - 255 для каждого цвета) при применении единого RGB светодиода для индикации.
+Install GCC, CMake, `pkg-config` and the Check development library. Then run:
 
-## Требования
+```sh
+cmake -S . -B build -DBUILD_HOST_TESTS=ON -DBUILD_CORTEX_M0=OFF
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
 
-- C99;
-- компилятор GCC;
-- CMake;
-- `make`;
-- библиотека `check` (для host unit-тестов);
-- подключаемый I2C API.
-
-## Структура проекта
+## Layout
 
 ```text
 .
 ├── .github/workflows     # CI
-├── driver/               # логика драйвера RGBW
-├── i2c-api/              # предлагаемый API I2C
-├── tests/                # unit-тесты и mock
-├── CMakeLists.txt        # сборка проекта
+├── driver/               # RGBW driver core
+├── i2c-api/              # I2C interface
+├── tests/                # unit tests and mock bus
+├── CMakeLists.txt        # build configuration
 └── README.md
 ```
 
-## Инструкции по сборке
+## Cortex-M0 target
 
-Для сборки нужно запустить:
+Use your ARM toolchain file when building for the target hardware. Supply the board-specific I²C implementation when linking the library into an application.
 
-```text
-cmake -S . -B build -DBUILD_HOST_TESTS=ON -DBUILD_CORTEX_M0=ON
-cmake --build build
-ctest --test-dir build --output-on-failure
-
-# только сборка driver-цели для Cortex-M0 (без тестов)
-cmake -S . -B build-m0 -DBUILD_HOST_TESTS=OFF -DBUILD_CORTEX_M0=ON
+```sh
+cmake -S . -B build-m0 -DCMAKE_TOOLCHAIN_FILE=/path/to/arm-toolchain.cmake \
+  -DBUILD_HOST_TESTS=OFF -DBUILD_CORTEX_M0=ON
 cmake --build build-m0 --target rgbw_driver_cortex_m0
 ```
 
-## Пример использования
+## Example
 
-```code
-#include "rgbw-driver.h"
+```c
+#include "driver/rgbw-driver.h"
 
 int main(void)
 {
@@ -61,7 +50,7 @@ int main(void)
         return -1;
     }
 
-    status = RGBW_SetRGB(255, 0, 0);   // красный
+    status = RGBW_SetRGB(255, 0, 0);
     if (status != I2C_ERR_SUCCESS) {
         return -1;
     }
